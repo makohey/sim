@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シム盤 SIM DECK</title>
+<style>
+  :root{
+    --bg:#081727;
+    --panel:#0c2138;
+    --line:#1d3a5c;
+    --ink:#dceafc;
+    --dim:#6f8db0;
+    --cyan:#5cc8ff;
+    --amber:#ffb454;
+    --green:#63e6a4;
+    --red:#ff7a7a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+    min-height:100vh;padding:14px 10px 50px;
+    display:flex;flex-direction:column;align-items:center;
+  }
+  .deck{width:min(96vw,720px)}
+  header{display:flex;align-items:baseline;gap:12px;padding-bottom:8px;
+    border-bottom:1px solid var(--line);margin-bottom:12px}
+  header h1{font-size:20px;letter-spacing:.25em;color:var(--cyan);font-weight:800}
+  header .sub{font-size:11px;color:var(--dim);letter-spacing:.15em}
+  #chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{
+    font-family:inherit;font-size:13px;letter-spacing:.08em;
+    padding:8px 14px;cursor:pointer;
+    background:var(--panel);color:var(--dim);
+    border:1px solid var(--line);border-radius:999px;
+  }
+  .chip.on{color:var(--bg);background:var(--cyan);border-color:var(--cyan);font-weight:700}
+  #desc{font-size:12px;color:var(--dim);line-height:1.9;margin-bottom:12px;
+    padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+  #desc b{color:var(--amber)}
+  #params{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+  .prow{display:flex;align-items:center;gap:10px}
+  .prow label{font-size:12px;color:var(--dim);width:150px;letter-spacing:.05em;flex-shrink:0}
+  .prow input[type=range]{flex:1;accent-color:var(--cyan)}
+  .prow .pval{
+    font-family:"Courier New",monospace;font-size:14px;font-weight:700;
+    color:var(--amber);min-width:86px;text-align:right;font-variant-numeric:tabular-nums;
+  }
+  #ctrl{margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
+  #ctrl button{
+    font-family:inherit;font-size:12px;letter-spacing:.15em;
+    padding:7px 18px;cursor:pointer;border-radius:4px;
+    background:transparent;color:var(--cyan);border:1px solid var(--cyan);
+  }
+  #ctrl button:active{background:var(--cyan);color:var(--bg)}
+  #ctrl button.amber{color:var(--amber);border-color:var(--amber)}
+  #ctrl button.amber:active{background:var(--amber);color:var(--bg)}
+  canvas#view{
+    width:100%;display:block;border:1px solid var(--line);border-radius:6px;
+    background:var(--panel);
+  }
+  footer{font-size:10px;color:var(--dim);letter-spacing:.2em;text-align:center;padding-top:14px}
+  #slotBtn{
+    margin-left:auto;font-family:inherit;font-size:11px;letter-spacing:.1em;
+    padding:6px 12px;cursor:pointer;border-radius:4px;
+    background:transparent;color:var(--amber);border:1px solid var(--amber);
+  }
+  #slotBtn:active{background:var(--amber);color:var(--bg)}
+  #modal{
+    position:fixed;inset:0;background:rgba(3,10,18,.85);
+    display:none;align-items:flex-start;justify-content:center;
+    padding:20px 12px;z-index:10;overflow:auto;
+  }
+  #modal.show{display:flex}
+  .mbox{
+    width:min(94vw,580px);background:var(--panel);
+    border:1px solid var(--cyan);border-radius:8px;padding:18px;
+  }
+  .mbox h2{font-size:15px;letter-spacing:.2em;color:var(--cyan);margin-bottom:10px}
+  .mbox h3{font-size:12px;letter-spacing:.15em;color:var(--amber);margin:16px 0 6px}
+  .mbox p{font-size:12px;color:var(--dim);line-height:1.9}
+  #codeIn{
+    width:100%;height:120px;background:#07131f;color:var(--ink);
+    border:1px solid var(--line);border-radius:4px;
+    font-family:"Courier New",monospace;font-size:11px;padding:8px;resize:vertical;
+  }
+  .mrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .mbtn{
+    font-family:inherit;font-size:12px;letter-spacing:.1em;padding:8px 16px;
+    cursor:pointer;border-radius:4px;
+    background:transparent;color:var(--cyan);border:1px solid var(--cyan);
+  }
+  .mbtn:active{background:var(--cyan);color:var(--bg)}
+  .mbtn.warn{color:var(--amber);border-color:var(--amber)}
+  #cassList{margin-top:6px}
+  .cassItem{
+    display:flex;align-items:center;gap:8px;
+    font-size:13px;padding:7px 10px;margin-top:5px;
+    background:#07131f;border:1px solid var(--line);border-radius:4px;
+  }
+  .cassItem .cid{color:var(--dim);font-size:11px;font-family:monospace}
+  .cassItem button{
+    margin-left:auto;background:transparent;border:1px solid var(--red);
+    color:var(--red);font-size:11px;padding:3px 10px;cursor:pointer;border-radius:3px;
+  }
+  #specNote{font-size:11px;color:var(--green);margin-top:6px;display:none}
+</style>
+</head>
+<body>
+<div class="deck">
+  <header>
+    <h1>シム盤</h1>
+    <span class="sub">SIM DECK — 汎用シミュレーター基盤 v3</span>
+    <button id="slotBtn">◫ カセット口</button>
+  </header>
+  <div id="chips"></div>
+  <div id="desc"></div>
+  <div id="params"></div>
+  <div id="ctrl">
+    <button id="resetBtn">▶ 再実行</button>
+    <button id="pauseBtn">⏸ 停止</button>
+    <button id="stepBtn">▶| コマ送り</button>
+    <button id="speedBtn">速度 1×</button>
+    <button id="ghostBtn" class="amber">ゴースト記録</button>
+    <button id="ghostClearBtn" style="display:none">ゴースト消去</button>
+    <button id="pngBtn" class="amber">PNG保存</button>
+  </div>
+  <canvas id="view" width="700" height="430"></canvas>
+  <footer id="footer">MODULES: 5 LOADED ／ カセット口 増設済み</footer>
+</div>
+
+<div id="modal">
+  <div class="mbox">
+    <h2>◫ カセット口</h2>
+    <p>他のAIや別のルミが作った「カセット」（モジュールのコード）を、ここに貼るだけで装着できます。
+    仕様書をコピーしてAIに渡せば、互換カセットを作ってもらえます。</p>
+
+    <h3>■ 装着する</h3>
+    <textarea id="codeIn" placeholder="SIMDECK.register({ ... }); のコードをここに貼り付け"></textarea>
+    <div class="mrow">
+      <button class="mbtn" id="installBtn">装着</button>
+      <button class="mbtn" id="fileBtn">ファイルから装着 (.js/.txt)</button>
+      <input type="file" id="fileIn" accept=".js,.txt,.json" style="display:none">
+    </div>
+
+    <h3>■ 仕様書（AIに渡す設計図）</h3>
+    <div class="mrow">
+      <button class="mbtn warn" id="specBtn">仕様書をコピー</button>
+    </div>
+    <div id="specNote">コピーしました。みらいやぐーちゃんにそのまま貼って「この形式で○○のシミュレーターを作って」と頼んでください。</div>
+
+    <h3>■ 装着中のカセット</h3>
+    <div id="cassList"></div>
+
+    <div class="mrow" style="margin-top:14px">
+      <button class="mbtn" id="closeBtn">閉じる</button>
+    </div>
+    <p style="margin-top:10px;font-size:10px">
+    ※ カセットはこのブラウザに保存されます（サイトとして開いた場合）。
+    ※ カセットは実行されるプログラムです。信頼できる相手（自分のAIパートナー）が作ったものだけを装着してください。</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv=document.getElementById("view"),ctx=cv.getContext("2d");
+const W=cv.width,H=cv.height;
+const $=id=>document.getElementById(id);
+const fmtN=(v,d=2)=>Number(v).toLocaleString("ja-JP",{maximumFractionDigits:d,minimumFractionDigits:0});
+
+// ============================================================
+//  モジュール定義 —— この配列にブロックを足せばメニューに現れる
+//  形式: {id, name, desc, params[], resetOnParam, setup, tick, draw}
+// ============================================================
+let MODULES=[
+
+// ---------- 1. 軌道計算 ----------
+{
+  id:"orbit", name:"軌道計算",
+  desc:"恒星のまわりに衛星を放つ。<b>初速</b>を変えると軌道が円→楕円→脱出と姿を変える。初速を円軌道の√2倍（約1.41）にすると重力を振り切る——これが<b>脱出速度</b>。",
+  params:[
+    {k:"v", label:"初速（円軌道=1.00）", min:0.55, max:1.60, step:0.01, def:1.00, unit:"×"},
+    {k:"r0", label:"開始距離", min:60, max:170, step:1, def:110, unit:"px"},
+  ],
+  resetOnParam:true,
+  setup(s){
+    const GM=250000;
+    s.GM=GM; s.x=s.p.r0; s.y=0;
+    const vc=Math.sqrt(GM/s.p.r0);
+    s.vx=0; s.vy=-vc*s.p.v;
+    s.trail=[]; s.t=0; s.state="飛行中";
+  },
+  tick(s,dt){
+    if(s.state!=="飛行中")return;
+    const sub=6, h=dt/sub;
+    for(let i=0;i<sub;i++){
+      const r=Math.hypot(s.x,s.y);
+      if(r<14){s.state="恒星に落下";return;}
+      if(r>4000){s.state="星系外へ脱出";return;}
+      const a=-s.GM/(r*r*r);
+      s.vx+=a*s.x*h; s.vy+=a*s.y*h;
+      s.x+=s.vx*h; s.y+=s.vy*h;
+    }
+    s.t+=dt;
+    s.trail.push([s.x,s.y]);
+    if(s.trail.length>900)s.trail.shift();
+  },
+  draw(s){
+    grid();
+    const cx=W/2,cy=H/2;
+    // エネルギーで軌道の種類を判定
+    const r=Math.hypot(s.x,s.y), v2=s.vx*s.vx+s.vy*s.vy;
+    const E=v2/2-s.GM/r;
+    const kind=E<-1?"楕円/円軌道":"脱出軌道（双曲線）";
+    // 恒星
+    const g=ctx.createRadialGradient(cx,cy,2,cx,cy,26);
+    g.addColorStop(0,"#fff4d6");g.addColorStop(.4,"#ffb454");g.addColorStop(1,"rgba(255,180,84,0)");
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,26,0,7);ctx.fill();
+    // 航跡
+    ctx.strokeStyle="rgba(92,200,255,.55)";ctx.lineWidth=1.5;
+    ctx.beginPath();
+    s.trail.forEach(([x,y],i)=>i?ctx.lineTo(cx+x,cy+y):ctx.moveTo(cx+x,cy+y));
+    ctx.stroke();
+    // 衛星
+    ctx.fillStyle="#dceafc";
+    ctx.beginPath();ctx.arc(cx+s.x,cy+s.y,4,0,7);ctx.fill();
+    hud([
+      ["判定", s.state==="飛行中"?kind:s.state, s.state==="星系外へ脱出"?"--red":(s.state==="恒星に落下"?"--red":"--green")],
+      ["距離", fmtN(r,0)+" px"],
+      ["速度", fmtN(Math.sqrt(v2),1)+" px/s"],
+      ["経過", fmtN(s.t,1)+" s"],
+    ]);
+  }
+},
+
+// ---------- 2. 生態系 ----------
+{
+  id:"eco", name:"生態系",
+  desc:"草原のウサギ🐇とキツネ🦊の数のせめぎ合い（ロトカ・ヴォルテラ方程式）。ウサギが増える→キツネが増える→ウサギが減る→キツネも減る——<b>追いかけっこの波</b>が生まれる。数値をいじると共倒れも起きる。",
+  params:[
+    {k:"a", label:"ウサギの繁殖力", min:0.4, max:2.0, step:0.05, def:1.1, unit:""},
+    {k:"b", label:"捕食の強さ", min:0.1, max:1.0, step:0.02, def:0.4, unit:""},
+    {k:"g", label:"キツネの死亡率", min:0.1, max:1.0, step:0.02, def:0.4, unit:""},
+  ],
+  resetOnParam:true,
+  setup(s){
+    // 事前に全期間を計算しておき、描画で徐々に見せる
+    let R=10,F=5;
+    const d=0.05, T=70, series=[[R,F]];
+    for(let t=0;t<T;t+=0.005){
+      const dR=s.p.a*R - s.p.b*R*F;
+      const dF=d*R*F - s.p.g*F;
+      R+=dR*0.005; F+=dF*0.005;
+      R=Math.max(R,0.001);F=Math.max(F,0.001);
+      if(series.length<Math.floor(t/T*1400))series.push([R,F]);
+    }
+    s.series=series; s.head=0;
+  },
+  tick(s,dt){ s.head=Math.min(s.series.length, s.head+dt*350); },
+  draw(s){
+    grid();
+    const L=46,R_=16,T=20,B=34;
+    const n=Math.floor(s.head);
+    const maxV=Math.max(...s.series.flat())*1.1;
+    const x=i=>L+(i/(s.series.length-1))*(W-L-R_);
+    const y=v=>H-B-(v/maxV)*(H-T-B);
+    axis(L,T,B,R_,maxV,"時間 →","個体数");
+    // ウサギ
+    ctx.strokeStyle="#63e6a4";ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<n;i++){const p=s.series[i];i?ctx.lineTo(x(i),y(p[0])):ctx.moveTo(x(i),y(p[0]));}
+    ctx.stroke();
+    // キツネ
+    ctx.strokeStyle="#ffb454";ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<n;i++){const p=s.series[i];i?ctx.lineTo(x(i),y(p[1])):ctx.moveTo(x(i),y(p[1]));}
+    ctx.stroke();
+    // 凡例
+    ctx.font="13px sans-serif";ctx.textAlign="left";
+    ctx.fillStyle="#63e6a4";ctx.fillText("● ウサギ",L+8,T+16);
+    ctx.fillStyle="#ffb454";ctx.fillText("● キツネ",L+92,T+16);
+    if(n>1){
+      const [r,f]=s.series[n-1];
+      hud([["ウサギ",fmtN(r,1)],["キツネ",fmtN(f,1)],
+        ["状態", (r<0.05||f<0.05)?"絶滅の危機":"循環中", (r<0.05||f<0.05)?"--red":"--green"]]);
+    }
+  }
+},
+
+// ---------- 3. 三角形計算 ----------
+{
+  id:"tri", name:"三角形計算",
+  desc:"2辺とその間の角から、残りの辺・角・面積を全部求める（余弦定理と正弦定理）。<b>3Dプリントの寸法出し</b>や斜め材の切り出しなど、現場計算にそのまま使える実用モジュール。",
+  params:[
+    {k:"a", label:"辺 a", min:1, max:20, step:0.1, def:8, unit:""},
+    {k:"b", label:"辺 b", min:1, max:20, step:0.1, def:11, unit:""},
+    {k:"C", label:"間の角 C", min:10, max:170, step:1, def:60, unit:"°"},
+  ],
+  resetOnParam:false,
+  setup(s){},
+  draw(s){
+    grid();
+    const a=s.p.a,b=s.p.b,Crad=s.p.C*Math.PI/180;
+    const c=Math.sqrt(a*a+b*b-2*a*b*Math.cos(Crad));
+    const A=Math.asin(Math.min(1,a*Math.sin(Crad)/c))*180/Math.PI;
+    // 鈍角補正
+    const A2=(a*a>b*b+c*c)?180-A:A;
+    const B=180-s.p.C-A2;
+    const area=0.5*a*b*Math.sin(Crad);
+    // 頂点: C原点、CA=b を x軸に、CB=a を角C方向に
+    const pts=[[0,0],[b,0],[a*Math.cos(Crad),-a*Math.sin(Crad)]];
+    // フィットさせる
+    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+    const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+    const pad=70;
+    const sc=Math.min((W-pad*2)/(maxx-minx||1),(H-pad*2)/(maxy-miny||1));
+    const ox=(W-(maxx-minx)*sc)/2-minx*sc, oy=(H-(maxy-miny)*sc)/2-miny*sc;
+    const P=pts.map(([x,y])=>[x*sc+ox,y*sc+oy]);
+    // 塗り
+    ctx.fillStyle="rgba(92,200,255,.12)";
+    ctx.strokeStyle="#5cc8ff";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(...P[0]);ctx.lineTo(...P[1]);ctx.lineTo(...P[2]);ctx.closePath();
+    ctx.fill();ctx.stroke();
+    // ラベル
+    ctx.font="bold 14px sans-serif";ctx.textAlign="center";
+    const mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];
+    ctx.fillStyle="#ffb454";
+    const mAB=mid(P[0],P[1]);ctx.fillText("b="+fmtN(b,1),mAB[0],mAB[1]+20);
+    const mCB=mid(P[0],P[2]);ctx.fillText("a="+fmtN(a,1),mCB[0]-28,mCB[1]);
+    const mABc=mid(P[1],P[2]);ctx.fillText("c="+fmtN(c,2),mABc[0]+30,mABc[1]);
+    ctx.fillStyle="#dceafc";
+    ctx.fillText("C="+fmtN(s.p.C,0)+"°",P[0][0]-16,P[0][1]+18);
+    ctx.fillText("A="+fmtN(A2,1)+"°",P[1][0]+16,P[1][1]+18);
+    ctx.fillText("B="+fmtN(B,1)+"°",P[2][0],P[2][1]-12);
+    hud([["対辺 c",fmtN(c,3)],["角 A",fmtN(A2,2)+"°"],["角 B",fmtN(B,2)+"°"],["面積",fmtN(area,2)]]);
+  }
+},
+
+// ---------- 4. ルート計算 ----------
+{
+  id:"root", name:"ルート計算",
+  desc:"√（ルート）＝平方根は「<b>その面積を持つ正方形の一辺</b>」のこと。数を動かすと正方形が伸び縮みして、√の正体が目で見える。立方根・2乗・逆数もまとめて表示。",
+  params:[
+    {k:"x", label:"数 x", min:1, max:1000, step:1, def:200, unit:""},
+  ],
+  resetOnParam:false,
+  setup(s){},
+  draw(s){
+    grid();
+    const x=s.p.x;
+    const sq=Math.sqrt(x), cb=Math.cbrt(x);
+    const n=Math.floor(sq);
+    // 面積xの正方形（スケール: 面積1000が高さ260pxに収まる）
+    const maxSide=Math.sqrt(1000);
+    const side=sq/maxSide*260;
+    const bx=W*0.30-side/2, by=H*0.52-side/2;
+    ctx.fillStyle="rgba(92,200,255,.14)";
+    ctx.strokeStyle="#5cc8ff";ctx.lineWidth=2;
+    ctx.fillRect(bx,by,side,side);ctx.strokeRect(bx,by,side,side);
+    // 完全平方の目盛り（n²の正方形を点線で）
+    const sideN=n/maxSide*260;
+    ctx.setLineDash([5,5]);ctx.strokeStyle="rgba(255,180,84,.7)";
+    ctx.strokeRect(bx,by+(side-sideN),sideN,sideN);
+    ctx.setLineDash([]);
+    ctx.font="13px sans-serif";ctx.textAlign="center";
+    ctx.fillStyle="#dceafc";
+    ctx.fillText("面積 = "+fmtN(x,0),bx+side/2,by+side/2);
+    ctx.fillStyle="#5cc8ff";
+    ctx.fillText("一辺 = √"+fmtN(x,0)+" = "+fmtN(sq,3),bx+side/2,by+side+22);
+    ctx.fillStyle="rgba(255,180,84,.9)";
+    ctx.fillText(n+"² = "+n*n,bx+sideN/2,by+side-sideN-8);
+    // 数値パネル
+    ctx.textAlign="left";ctx.font="15px 'Courier New',monospace";
+    const px=W*0.58, py=H*0.24, lh=34;
+    const rows=[
+      ["√x（平方根）", fmtN(sq,4)],
+      ["∛x（立方根）", fmtN(cb,4)],
+      ["x²（2乗）", fmtN(x*x,0)],
+      ["1/x（逆数）", x<=0?"—":Number(1/x).toPrecision(4)],
+      ["挟む平方数", n*n+" 〜 "+(n+1)*(n+1)],
+    ];
+    rows.forEach(([k,v],i)=>{
+      ctx.fillStyle="#6f8db0";ctx.fillText(k,px,py+i*lh);
+      ctx.fillStyle="#ffb454";ctx.fillText(String(v),px+150,py+i*lh);
+    });
+  }
+},
+
+// ---------- 5. 複利計算 ----------
+{
+  id:"comp", name:"複利計算",
+  desc:"元本と毎月の積立が年利で育つ様子。<b>複利</b>＝利息が利息を生む仕組みは、後半になるほど曲線が急になる。点線は「利息ゼロで積んだだけ」の場合——差が複利の力。",
+  params:[
+    {k:"P", label:"元本（万円）", min:0, max:500, step:10, def:100, unit:"万円"},
+    {k:"m", label:"毎月の積立（万円）", min:0, max:10, step:0.5, def:3, unit:"万円"},
+    {k:"r", label:"年利", min:0.1, max:10, step:0.1, def:4, unit:"%"},
+    {k:"Y", label:"年数", min:1, max:40, step:1, def:20, unit:"年"},
+  ],
+  resetOnParam:false,
+  setup(s){},
+  draw(s){
+    grid();
+    const {P,m,r,Y}=s.p;
+    const mr=r/100/12;
+    const series=[],flat=[];
+    let b=P;
+    for(let mo=0;mo<=Y*12;mo++){
+      if(mo>0)b=b*(1+mr)+m;
+      if(mo%3===0){series.push(b);flat.push(P+m*mo);}
+    }
+    const maxV=Math.max(series[series.length-1],1)*1.08;
+    const L=64,R_=16,T=20,B=34;
+    const x=i=>L+(i/(series.length-1))*(W-L-R_);
+    const y=v=>H-B-(v/maxV)*(H-T-B);
+    axis(L,T,B,R_,maxV,"年 →","万円",Y);
+    // 積立のみ(点線)
+    ctx.setLineDash([5,5]);ctx.strokeStyle="rgba(220,234,252,.5)";ctx.lineWidth=1.5;
+    ctx.beginPath();flat.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));ctx.stroke();
+    ctx.setLineDash([]);
+    // 複利
+    ctx.strokeStyle="#63e6a4";ctx.lineWidth=2.5;
+    ctx.beginPath();series.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));ctx.stroke();
+    const fin=series[series.length-1],fl=flat[flat.length-1];
+    hud([
+      [Y+"年後",fmtN(fin,0)+"万円","--green"],
+      ["積んだ元手",fmtN(fl,0)+"万円"],
+      ["利息の働き",fmtN(fin-fl,0)+"万円","--amber"],
+    ]);
+  }
+},
+];
+
+// ============================================================
+//  シェル（額縁）—— ここから下は全モジュール共通
+// ============================================================
+let cur=null, s={};
+
+function grid(){
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle="rgba(92,160,220,.08)";ctx.lineWidth=1;
+  for(let x=0;x<W;x+=25){ctx.beginPath();ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,H);ctx.stroke();}
+  for(let y=0;y<H;y+=25){ctx.beginPath();ctx.moveTo(0,y+.5);ctx.lineTo(W,y+.5);ctx.stroke();}
+}
+function axis(L,T,B,R_,maxV,xl,yl,xMax){
+  ctx.strokeStyle="rgba(220,234,252,.35)";ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,H-B);ctx.lineTo(W-R_,H-B);ctx.stroke();
+  ctx.fillStyle="#6f8db0";ctx.font="11px sans-serif";
+  ctx.textAlign="right";
+  for(let i=0;i<=4;i++){
+    const v=maxV*i/4;
+    ctx.fillText(fmtN(v,0),L-6,H-B-(H-T-B)*i/4+4);
+  }
+  ctx.textAlign="center";
+  ctx.fillText(xl,(L+W-R_)/2,H-8);
+  if(xMax){
+    for(let yv=0;yv<=xMax;yv+=Math.ceil(xMax/8)){
+      ctx.fillText(yv,L+(yv/xMax)*(W-L-R_),H-B+16);
+    }
+  }
+  ctx.save();ctx.translate(14,(T+H-B)/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText(yl,0,0);ctx.restore();
+}
+function hud(rows){
+  ctx.font="13px 'Courier New',monospace";ctx.textAlign="left";
+  const bx=W-208,by=14;
+  ctx.fillStyle="rgba(8,23,39,.82)";
+  ctx.fillRect(bx-8,by-6,204,rows.length*22+10);
+  ctx.strokeStyle="rgba(92,200,255,.3)";
+  ctx.strokeRect(bx-8.5,by-6.5,204,rows.length*22+10);
+  rows.forEach(([k,v,c],i)=>{
+    ctx.fillStyle="#6f8db0";ctx.fillText(k,bx,by+12+i*22);
+    ctx.fillStyle=c==="--green"?"#63e6a4":c==="--red"?"#ff7a7a":c==="--amber"?"#ffb454":"#dceafc";
+    ctx.fillText(String(v),bx+86,by+12+i*22);
+  });
+}
+
+function selectModule(id){
+  cur=MODULES.find(m=>m.id===id);
+  s={p:{}};
+  cur.params.forEach(p=>s.p[p.k]=p.def);
+  cur.setup(s);
+  renderChips();renderDesc();renderParams();
+  const anim=!!cur.tick;
+  ["resetBtn","pauseBtn","stepBtn","speedBtn"].forEach(b=>$(b).style.display=anim?"":"none");
+  paused=false;$("pauseBtn").textContent="⏸ 停止";
+  ghostCv=null;$("ghostClearBtn").style.display="none";
+}
+function renderChips(){
+  $("chips").innerHTML=MODULES.map(m=>
+    `<button class="chip ${cur&&cur.id===m.id?"on":""}" data-id="${m.id}">${m.name}</button>`).join("");
+  document.querySelectorAll(".chip").forEach(b=>
+    b.addEventListener("click",()=>selectModule(b.dataset.id)));
+}
+function renderDesc(){ $("desc").innerHTML=cur.desc; }
+function renderParams(){
+  $("params").innerHTML=cur.params.map(p=>`
+    <div class="prow">
+      <label>${p.label}</label>
+      <input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${s.p[p.k]}" data-k="${p.k}">
+      <span class="pval" id="pv_${p.k}">${fmtN(s.p[p.k],2)}${p.unit}</span>
+    </div>`).join("");
+  document.querySelectorAll("#params input").forEach(inp=>{
+    inp.addEventListener("input",()=>{
+      const k=inp.dataset.k;
+      s.p[k]=+inp.value;
+      const p=cur.params.find(q=>q.k===k);
+      $("pv_"+k).textContent=fmtN(s.p[k],2)+p.unit;
+      if(cur.resetOnParam)cur.setup(s);
+    });
+  });
+}
+$("resetBtn").addEventListener("click",()=>cur.setup(s));
+
+// ============================================================
+//  カセットシステム —— 外部モジュールの装着口
+// ============================================================
+const CASS_KEY="simdeck_cassettes_v1";
+let _pending=null;
+window.SIMDECK={register(m){_pending=m;}};
+
+function installCassette(code,persist){
+  _pending=null;
+  try{ new Function(code)(); }
+  catch(e){ if(persist)alert("カセット読込エラー:\n"+e.message); return false; }
+  const m=_pending;
+  if(!m||!m.id||!m.name||typeof m.draw!=="function"){
+    if(persist)alert("カセット形式が不正です。\nSIMDECK.register({id, name, draw, ...}) の形が必要です。");
+    return false;
+  }
+  m.params=m.params||[];
+  m.desc=m.desc||"";
+  m.setup=m.setup||function(){};
+  m.user=true;
+  const i=MODULES.findIndex(x=>x.id===m.id);
+  if(i>=0)MODULES[i]=m; else MODULES.push(m);
+  if(persist)saveCassette(m.id,code);
+  renderChips();renderCassList();updateFooter();
+  return true;
+}
+function saveCassette(id,code){
+  try{
+    const arr=JSON.parse(localStorage.getItem(CASS_KEY)||"[]").filter(c=>c.id!==id);
+    arr.push({id,code});
+    localStorage.setItem(CASS_KEY,JSON.stringify(arr));
+  }catch(e){/* プレビュー環境などでは保存不可(装着自体は有効) */}
+}
+function removeCassette(id){
+  MODULES=MODULES.filter(m=>m.id!==id);
+  try{
+    const arr=JSON.parse(localStorage.getItem(CASS_KEY)||"[]").filter(c=>c.id!==id);
+    localStorage.setItem(CASS_KEY,JSON.stringify(arr));
+  }catch(e){}
+  if(cur&&cur.id===id)selectModule(MODULES[0].id);
+  else{renderChips();renderCassList();}
+  updateFooter();
+}
+function loadStoredCassettes(){
+  try{
+    const arr=JSON.parse(localStorage.getItem(CASS_KEY)||"[]");
+    arr.forEach(c=>installCassette(c.code,false));
+  }catch(e){}
+}
+function updateFooter(){
+  const u=MODULES.filter(m=>m.user).length;
+  $("footer").textContent=`MODULES: ${MODULES.length} LOADED（内 カセット ${u}）／ カセット口 増設済み`;
+}
+function renderCassList(){
+  const list=MODULES.filter(m=>m.user);
+  $("cassList").innerHTML=list.length?list.map(m=>
+    `<div class="cassItem"><span>${m.name}</span><span class="cid">${m.id}</span>
+     <button data-id="${m.id}">取り外す</button></div>`).join("")
+    :`<p>まだカセットは装着されていません。</p>`;
+  document.querySelectorAll("#cassList button").forEach(b=>
+    b.addEventListener("click",()=>{
+      if(confirm(`カセット「${b.dataset.id}」を取り外しますか？`))removeCassette(b.dataset.id);
+    }));
+}
+
+const SPEC=`【シム盤 SIM DECK カセット仕様書 v1】
+あなたにはシミュレーター1個を「カセット」として実装してほしいです。
+出力は以下の形式のJavaScriptコードのみにしてください（説明文・マークダウンの装飾は不要）。
+
+SIMDECK.register({
+  id: "半角英数の一意なID",
+  name: "メニューに表示する短い名前",
+  desc: "説明文（HTML可、<b>強調</b>が使える）",
+  params: [
+    // ユーザーが動かすスライダーの定義（0個以上）
+    {k:"変数名", label:"表示名", min:0, max:10, step:0.1, def:5, unit:"単位"},
+  ],
+  resetOnParam: true,  // スライダー変更で setup をやり直すなら true
+  setup(s){ /* 初期化。スライダー値は s.p.変数名 で読める。状態は s に自由に保存 */ },
+  tick(s,dt){ /* アニメーションする場合のみ定義。dt=前フレームからの経過秒 */ },
+  draw(s){ /* 毎フレームの描画。必ず最初に grid() を呼ぶこと */ }
+});
+
+描画環境:
+- キャンバスは 700 x 430。2Dコンテキスト ctx、幅 W、高さ H がグローバルに使えます
+- grid() … 方眼背景を描く（drawの最初に必ず呼ぶ）
+- hud([["ラベル","値"],["ラベル","値","--green"]]) … 右上に計器パネルを表示（色: --green/--red/--amber）
+- fmtN(数値, 小数桁) … 数値の整形
+- 配色はブループリント調で: 主線 #5cc8ff / 強調 #ffb454 / 良好 #63e6a4 / 警告 #ff7a7a / 文字 #dceafc
+制約:
+- 外部ライブラリ・DOM操作・localStorage・fetch・setInterval は使用禁止
+- 純粋な計算と ctx への描画のみで完結させること
+- コードは SIMDECK.register({...}); の1呼び出しだけにすること`;
+
+$("slotBtn").addEventListener("click",()=>{renderCassList();$("modal").classList.add("show");});
+$("closeBtn").addEventListener("click",()=>$("modal").classList.remove("show"));
+$("modal").addEventListener("click",e=>{if(e.target.id==="modal")$("modal").classList.remove("show");});
+$("installBtn").addEventListener("click",()=>{
+  const code=$("codeIn").value.trim();
+  if(!code)return;
+  if(installCassette(code,true)){
+    $("codeIn").value="";
+    alert("カセットを装着しました！");
+  }
+});
+$("fileBtn").addEventListener("click",()=>$("fileIn").click());
+$("fileIn").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{ if(installCassette(r.result,true))alert("カセットを装着しました！"); };
+  r.readAsText(f);e.target.value="";
+});
+$("specBtn").addEventListener("click",async()=>{
+  try{ await navigator.clipboard.writeText(SPEC); }
+  catch(e){
+    const t=document.createElement("textarea");
+    t.value=SPEC;document.body.appendChild(t);t.select();
+    document.execCommand("copy");t.remove();
+  }
+  $("specNote").style.display="block";
+  setTimeout(()=>$("specNote").style.display="none",6000);
+});
+
+// ============================================================
+//  時間制御・ゴースト・PNG出力（v3）—— 全カセット共通装備
+// ============================================================
+const SPEEDS=[0.25,0.5,1,2,4];
+let speedIdx=2, paused=false, stepOnce=false, ghostCv=null;
+
+$("pauseBtn").addEventListener("click",()=>{
+  paused=!paused;
+  $("pauseBtn").textContent=paused?"▶ 再開":"⏸ 停止";
+});
+$("stepBtn").addEventListener("click",()=>{
+  paused=true;stepOnce=true;
+  $("pauseBtn").textContent="▶ 再開";
+});
+$("speedBtn").addEventListener("click",()=>{
+  speedIdx=(speedIdx+1)%SPEEDS.length;
+  $("speedBtn").textContent="速度 "+SPEEDS[speedIdx]+"×";
+});
+$("ghostBtn").addEventListener("click",()=>{
+  ghostCv=document.createElement("canvas");
+  ghostCv.width=W;ghostCv.height=H;
+  ghostCv.getContext("2d").drawImage(cv,0,0);
+  $("ghostClearBtn").style.display="";
+});
+$("ghostClearBtn").addEventListener("click",()=>{
+  ghostCv=null;$("ghostClearBtn").style.display="none";
+});
+$("pngBtn").addEventListener("click",()=>{
+  cv.toBlob(b=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(b);
+    const d=new Date();
+    a.download=`simdeck_${cur?cur.id:"view"}_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}_${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}.png`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  },"image/png");
+});
+
+let last=performance.now();
+function loop(now){
+  let dt=(now-last)/1000;last=now;
+  if(dt>0.05)dt=0.05;
+  let sdt=dt*SPEEDS[speedIdx];
+  if(paused)sdt=stepOnce?1/60:0;
+  stepOnce=false;
+  if(cur){
+    if(cur.tick&&sdt>0)cur.tick(s,sdt);
+    cur.draw(s);
+    if(ghostCv){
+      ctx.globalAlpha=0.35;
+      ctx.drawImage(ghostCv,0,0);
+      ctx.globalAlpha=1;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+loadStoredCassettes();
+selectModule("orbit");
+updateFooter();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
